@@ -12,3 +12,21 @@ export async function confirmMomoCallback(params: Record<string, string>) {
   );
   return res.data;
 }
+
+export async function createZaloPayPayment(orderId: string) {
+  const res = await apiClient.post<{ payUrl: string }>(
+    "/payments/zalopay/create",
+    { orderId },
+  );
+  return res.data;
+}
+
+export async function confirmZaloPayReturn(params: Record<string, string>) {
+  const res = await apiClient.post<{
+    success: boolean;
+    orderId: string;
+    pending?: boolean;
+    message?: string;
+  }>("/payments/zalopay/return", params);
+  return res.data;
+}

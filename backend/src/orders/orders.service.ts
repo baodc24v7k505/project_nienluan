@@ -262,10 +262,9 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
           discountAmount: q.discountAmount,
           voucherCode: q.voucher?.code,
           paymentStatus: q.totalAmount === 0 ? 'PAID' : 'PENDING',
-          expiresAt:
-            dto.paymentMethod === 'MOMO'
-              ? new Date(Date.now() + 30 * 60000)
-              : null,
+          expiresAt: ['MOMO', 'ZALOPAY'].includes(dto.paymentMethod)
+            ? new Date(Date.now() + 30 * 60000)
+            : null,
           payment: {
             create: {
               method: dto.paymentMethod,
@@ -335,7 +334,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   async expireUnpaid() {
     const expired = await this.prisma.order.findMany({
       where: {
-        paymentMethod: 'MOMO',
+        paymentMethod: { in: ['MOMO', 'ZALOPAY'] },
         paymentStatus: { in: ['PENDING', 'FAILED'] },
         expiresAt: { lte: new Date() },
         shopOrders: { some: { status: 'PENDING' } },
@@ -490,10 +489,12 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         );
       else {
         if (
-          so.order.paymentMethod === 'MOMO' &&
+          ['MOMO', 'ZALOPAY'].includes(so.order.paymentMethod) &&
           Number(so.paidAmount) < Number(so.totalAmount)
         )
-          throw new BadRequestException('Đơn MoMo chưa được thanh toán');
+          throw new BadRequestException(
+            'Đơn thanh toán trực tuyến chưa được thanh toán',
+          );
         if (status === 'SHIPPING' && (!so.carrier || !so.trackingCode))
           throw new BadRequestException(
             'Vui lòng nhập đơn vị vận chuyển và mã vận đơn trước',

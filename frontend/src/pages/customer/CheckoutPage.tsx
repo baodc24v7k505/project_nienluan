@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createAddress, listAddresses } from "../../api/addresses";
 import { checkout, quoteOrder, type CheckoutPayload } from "../../api/orders";
-import { createMomoPayment } from "../../api/payments";
+import { createMomoPayment, createZaloPayPayment } from "../../api/payments";
 import { formatVnd } from "../../lib/format";
 import type { Order, PaymentMethod } from "../../types/order";
 
@@ -62,6 +62,12 @@ export function CheckoutPage() {
       qc.invalidateQueries({ queryKey: ["my-orders"] });
       if (order.paymentMethod === "MOMO" && order.paymentStatus !== "PAID") {
         const { payUrl } = await createMomoPayment(order.id);
+        window.location.assign(payUrl);
+      } else if (
+        order.paymentMethod === "ZALOPAY" &&
+        order.paymentStatus !== "PAID"
+      ) {
+        const { payUrl } = await createZaloPayPayment(order.id);
         window.location.assign(payUrl);
       } else navigate(`/orders/${order.id}`, { replace: true });
     },
@@ -158,7 +164,7 @@ export function CheckoutPage() {
           </section>
           <section className="surface p-4">
             <h2 className="mb-3 font-semibold">Thanh toán</h2>
-            {(["COD", "MOMO"] as const).map((m) => (
+            {(["COD", "MOMO", "ZALOPAY"] as const).map((m) => (
               <label key={m} className="mb-2 flex gap-2 rounded border p-3">
                 <input
                   disabled={!!created}
@@ -166,11 +172,15 @@ export function CheckoutPage() {
                   checked={paymentMethod === m}
                   onChange={() => setMethod(m)}
                 />
-                {m === "COD" ? "Thanh toán khi nhận hàng" : "Ví MoMo (sandbox)"}
+                {m === "COD"
+                  ? "Thanh toán khi nhận hàng"
+                  : m === "MOMO"
+                    ? "Ví MoMo (sandbox)"
+                    : "ZaloPay (sandbox)"}
               </label>
             ))}
             <p className="text-xs text-slate-500">
-              MoMo giữ hàng trong 30 phút. Đơn hết hạn được hủy và hoàn kho.
+              MoMo và ZaloPay giữ hàng trong 30 phút. Đơn hết hạn được hủy và hoàn kho.
             </p>
           </section>
           <section className="surface p-4">

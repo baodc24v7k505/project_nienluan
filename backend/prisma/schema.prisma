@@ -44,6 +44,7 @@ enum ShopOrderStatus {
 enum PaymentMethod {
   COD
   MOMO
+  ZALOPAY
 }
 
 enum PaymentStatus {
@@ -293,6 +294,7 @@ model Payment {
   method      PaymentMethod
   status      PaymentStatus @default(PENDING)
   momoTransId String?
+  zalopayTransId String?       @unique
   paidAt      DateTime?
   createdAt   DateTime      @default(now())
 

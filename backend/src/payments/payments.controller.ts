@@ -16,6 +16,10 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { AuthUser } from '../auth/types/auth-user.type';
 import { CreateMomoPaymentDto } from './dto/create-momo-payment.dto';
 import { MomoCallbackDto } from './dto/momo-callback.dto';
+import {
+  ZaloPayCallbackDto,
+  ZaloPayReturnDto,
+} from './dto/zalopay-callback.dto';
 
 @Controller('payments')
 export class PaymentsController {
@@ -42,6 +46,32 @@ export class PaymentsController {
   @HttpCode(204)
   ipn(@Body() dto: MomoCallbackDto) {
     return this.paymentsService.confirmCallback(dto);
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @Post('zalopay/create')
+  createZaloPayPayment(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateMomoPaymentDto,
+  ) {
+    return this.paymentsService.createZaloPayPayment(user.id, dto.orderId);
+  }
+
+  @Public()
+  @Post('zalopay/callback')
+  @HttpCode(200)
+  zalopayCallback(@Body() dto: ZaloPayCallbackDto) {
+    return this.paymentsService.confirmZaloPayCallback(dto).then(() => ({
+      return_code: 1,
+      return_message: 'success',
+    }));
+  }
+
+  @Public()
+  @Post('zalopay/return')
+  zalopayReturn(@Body() dto: ZaloPayReturnDto) {
+    return this.paymentsService.confirmZaloPayReturn(dto);
   }
 
   @UseGuards(RolesGuard)

@@ -16,7 +16,7 @@ Sinh viên thực hiện: **Lê Gia Bảo**
 
 Mã số sinh viên: **DC24V7K505**
 
-Ngày hoàn thiện phiên bản hệ thống: **17 tháng 11 năm 2026**
+Ngày cập nhật báo cáo: **30 tháng 11 năm 2026**
 
 <!-- pagebreak -->
 
@@ -26,9 +26,9 @@ Ngày hoàn thiện phiên bản hệ thống: **17 tháng 11 năm 2026**
 
 Phiên bản tiểu luận kế thừa mã nguồn niên luận và mở rộng theo ba nhóm vấn đề. Nhóm thứ nhất là tính đúng của giao dịch: quản lý tồn kho theo SKU, chống đặt hàng trùng, phân bổ giảm giá theo shop và đối chiếu thanh toán. Nhóm thứ hai là vận hành sau bán: lịch sử đơn, giao hàng, trả hàng, ghi nhận hoàn tiền thủ công và báo cáo theo khoảng thời gian. Nhóm thứ ba là trải nghiệm người mua: đánh giá có ảnh, xác nhận người đã mua, lọc đánh giá, lưu sản phẩm yêu thích và bảo toàn bộ lọc khi quay lại danh mục.
 
-Ứng dụng sử dụng React và TypeScript ở frontend, NestJS ở backend, PostgreSQL cùng Prisma để quản lý dữ liệu. Kết quả kiểm thử trên môi trường local gồm 14 unit test, 30 integration test và 11 ca kiểm thử trình duyệt. Các ca mới kiểm chứng quyền sở hữu ảnh, điều kiện đánh giá sau giao hàng, chống đánh giá trùng, tính riêng tư của danh sách yêu thích và hành vi giao diện trên màn hình rộng 390 pixel.
+Ứng dụng sử dụng React và TypeScript ở frontend, NestJS ở backend, PostgreSQL cùng Prisma để quản lý dữ liệu. Lần kiểm tra ngày 30/11/2026 đạt 17 unit test và 30 integration test. Bộ kiểm thử trình duyệt 11 ca được chạy trong đợt kiểm tra trước. Ba unit test mới kiểm tra chữ ký và dữ liệu trả về của ZaloPay. Các ca chức năng còn lại kiểm chứng quyền sở hữu ảnh, điều kiện đánh giá sau giao hàng, chống đánh giá trùng, tính riêng tư của danh sách yêu thích và giao diện trên màn hình rộng 390 pixel.
 
-Hệ thống có thể trình diễn quy trình mua và vận hành bằng COD. Tích hợp MoMo sandbox tạo được liên kết trên máy local, nhưng tại thời điểm kiểm tra, kết nối tạo thanh toán từ Render và Vercel bị trả HTTP 403. Báo cáo ghi nhận rõ giới hạn này, không xem các kiểm thử mô phỏng là bằng chứng thanh toán ví đã hoạt động trực tuyến.
+Checkout hiện hỗ trợ COD, MoMo sandbox và ZaloPay sandbox. MoMo từng tạo được liên kết trên máy local, nhưng lần kiểm tra ngày 17/11/2026 từ Render và Vercel bị trả HTTP 403. Mã nguồn ZaloPay đã được bổ sung và kiểm tra chữ ký bằng unit test; chưa có giao dịch ZaloPay sandbox được nghiệm thu vì cần bộ khóa do ZaloPay cấp. Báo cáo không xem kiểm thử chữ ký mô phỏng là bằng chứng giao dịch ví đã hoạt động trực tuyến.
 
 **Từ khóa:** thương mại điện tử đa người bán, SKU, giao dịch đồng thời, đánh giá có ảnh, danh sách yêu thích, kiểm thử tích hợp.
 
@@ -165,7 +165,7 @@ Playwright kiểm tra thao tác trên trình duyệt: chọn SKU, nhập bộ l�
 | FR02 | Tìm kiếm sản phẩm | Tìm không dấu và gần đúng; kết hợp danh mục, giá, sắp xếp, phân trang |
 | FR03 | Quản lý SKU | Mỗi phân loại có mã, giá và kho; phân loại ngừng bán không được mua mới |
 | FR04 | Giỏ hàng và mua ngay | Chọn đúng dòng/SKU; server xác định lại giá và số lượng |
-| FR05 | Checkout nhiều shop | Tạo một Order và các ShopOrder; tổng phân bổ giảm giá phải khớp |
+| FR05 | Checkout nhiều shop và thanh toán | Tạo một Order và các ShopOrder; tổng giảm giá khớp; hỗ trợ COD, MoMo và ZaloPay |
 | FR06 | Giao và hủy đơn | Chỉ chuyển trạng thái hợp lệ; hoàn kho một lần khi cần |
 | FR07 | Trả hàng và khoản hoàn | Yêu cầu trong thời hạn; chỉ hoàn kho khi nhận hàng trả; hoàn tiền có đối chiếu |
 | FR08 | Đánh giá sau giao | Đúng người mua, đúng dòng hàng; mỗi dòng tối đa một đánh giá |
@@ -188,7 +188,7 @@ Về khả năng bảo trì, thay đổi schema được lưu thành migration, 
 
 ![Hình 3.1 Kiến trúc tổng thể của hệ thống](assets/kien-truc.svg)
 
-Frontend chạy trên Vercel và gọi backend NestJS triển khai trên Render. Backend sử dụng PostgreSQL để lưu dữ liệu nghiệp vụ và ảnh. Socket.IO dùng chung cơ chế xác thực người dùng cho kết nối chat và thông báo. MoMo là thành phần tích hợp ngoài, có return URL về frontend và IPN về backend.
+Frontend chạy trên Vercel và gọi backend NestJS triển khai trên Render. Backend sử dụng PostgreSQL để lưu dữ liệu nghiệp vụ và ảnh. Socket.IO dùng chung cơ chế xác thực người dùng cho kết nối chat và thông báo. MoMo và ZaloPay là các thành phần thanh toán bên ngoài; mỗi cổng có return URL về frontend và callback/IPN về backend.
 
 Trong môi trường kiểm thử, các thành phần frontend và API chạy ở localhost. Database integration và database kiểm thử giao diện được tách khỏi database demo. Nhờ vậy, các ca tranh kho, gửi ảnh, xác nhận giao hàng và yêu cầu xóa quảng cáo không tác động vào dữ liệu production.
 
@@ -203,7 +203,7 @@ Schema hiện có 27 model. Dữ liệu được chia thành các nhóm tài kho
 | Tài khoản | User, RefreshToken, Address | Người dùng, phiên và sổ địa chỉ |
 | Gian hàng và hàng hóa | Shop, Category, Product, ProductImage, ProductVariant | Shop, danh mục, thông tin sản phẩm, ảnh và SKU |
 | Mua hàng | CartItem, Order, ShopOrder, OrderItem | Giỏ, lần đặt hàng, đơn theo shop và dòng hàng |
-| Thanh toán | Payment, PaymentAttempt | Trạng thái thanh toán tổng và các lần khởi tạo cổng |
+| Thanh toán | Payment, PaymentAttempt | Trạng thái thanh toán tổng, mã giao dịch của cổng và các lần khởi tạo |
 | Khuyến mãi | Voucher, VoucherRedemption | Chính sách giảm giá và lịch sử sử dụng |
 | Hậu mãi | OrderStatusHistory, ReturnRequest, Refund | Lịch sử, trả hàng và khoản hoàn |
 | Đánh giá và ảnh | Review, ReviewImage, MediaAsset | Đánh giá đã mua, thứ tự ảnh và dữ liệu tệp |
@@ -274,7 +274,7 @@ Quy tắc làm tròn và phân bổ được thực hiện ở server để tổ
 
 ### 4.3 Vòng đời đơn hàng và trả hàng
 
-Đơn shop chuyển qua PENDING, CONFIRMED, SHIPPING và DELIVERED theo điều kiện nghiệp vụ. Hủy được cho phép ở trạng thái thích hợp và có lý do. Với đơn MoMo chưa thanh toán, người bán không được đưa đơn vào xử lý như một đơn đã thu tiền. Mỗi lần thay đổi hợp lệ được bổ sung vào lịch sử trạng thái.
+Đơn shop chuyển qua PENDING, CONFIRMED, SHIPPING và DELIVERED theo điều kiện nghiệp vụ. Hủy được cho phép ở trạng thái thích hợp và có lý do. Với đơn thanh toán trực tuyến chưa thanh toán, người bán không được đưa đơn vào xử lý như một đơn đã thu tiền. Mỗi lần thay đổi hợp lệ được bổ sung vào lịch sử trạng thái.
 
 Người bán nhập đơn vị vận chuyển và mã vận đơn trước khi chuyển sang SHIPPING. Khi xác nhận DELIVERED đối với COD, hệ thống ghi nhận khoản tiền đã thu của shop. Đây là quy tắc mô phỏng thu hộ cho bài toán demo; chưa có dữ liệu đối soát tự động từ hãng giao hàng.
 
@@ -332,9 +332,9 @@ Quảng cáo hỗ trợ ADMIN xóa trực tiếp hoặc xử lý yêu cầu từ
 
 ### 4.9 Thanh toán và giới hạn tích hợp
 
-COD được dùng để trình diễn quy trình đặt, giao hàng và ghi nhận tiền thu. Tích hợp MoMo có ký HMAC, theo dõi lần thử, xử lý return/IPN và kiểm tra đối tác, số tiền, chữ ký, mã yêu cầu cùng trạng thái đơn. Callback lặp không được ghi thanh toán hai lần.
+Checkout giữ đồng thời ba lựa chọn COD, MoMo sandbox và ZaloPay sandbox. Tích hợp MoMo hiện có ký HMAC, theo dõi lần thử, xử lý return/IPN và kiểm tra đối tác, số tiền, chữ ký, mã yêu cầu cùng trạng thái đơn. Phần ZaloPay mới tạo liên kết qua sandbox, dùng Key1 để ký yêu cầu, Key2 để xác minh callback/redirect, truy vấn trạng thái sau khi quay về và lưu mã giao dịch riêng. Cơ sở dữ liệu thêm phương thức ZALOPAY và mã giao dịch mới; các đơn MoMo cũ vẫn giữ nguyên.
 
-Ngày 17/11/2026, local tạo được link sandbox với Node 22/24; Render trả HTTP 403 dạng HTML. Vercel Node/Edge cũng trả 403 khi kiểm tra bằng JSON rỗng. Sửa IPN về đúng domain backend chưa giải quyết lỗi tạo link. Backend trả 503 và giữ định danh lần thử khi retry. Nguyên nhân từ chối kết nối chưa được xác nhận; MoMo online chưa hoàn tất nghiệm thu [6].
+Ngày 17/11/2026, local tạo được link MoMo sandbox với Node 22/24; Render trả HTTP 403 dạng HTML. Vercel Node/Edge cũng trả 403 khi kiểm tra bằng JSON rỗng. Sửa IPN về đúng domain backend chưa giải quyết lỗi tạo link. Backend trả 503 và giữ định danh lần thử khi retry. Nguyên nhân từ chối kết nối chưa được xác nhận; MoMo online chưa hoàn tất nghiệm thu [6]. ZaloPay được tích hợp theo API sandbox chính thức [8]. Ba unit test mới kiểm tra chữ ký tạo đơn, tính xác thực callback và checksum redirect. Các kiểm tra này xác nhận phần xử lý mật mã và cấu trúc yêu cầu; chưa thay thế giao dịch sandbox đầu cuối. Môi trường triển khai phải có App ID, Key1, Key2 và URL callback/redirect tương ứng trước khi thử thanh toán.
 
 ## Chương 5 Kiểm thử và đánh giá kết quả
 
@@ -352,13 +352,13 @@ Các ca UI có đặt hàng, giao hàng, đánh giá, tải ảnh và xử lý q
 |---|---|---|
 | Backend build | Đạt | NestJS biên dịch source với Prisma Client đã generate |
 | Backend lint | Đạt | ESLint không có lỗi hoặc cảnh báo trong lần kiểm tra |
-| Unit test | 14/14 đạt | Hai test suite |
-| Integration test | 30/30 đạt | HTTP vào ứng dụng NestJS và PostgreSQL riêng |
+| Unit test | 17/17 đạt ngày 30/11/2026 | Ba test suite, gồm ba ca mới cho ZaloPay |
+| Integration test | 30/30 đạt ngày 30/11/2026 | HTTP vào ứng dụng NestJS và PostgreSQL test riêng; migration ZaloPay đã áp dụng |
 | Frontend build và lint | Đạt | TypeScript, Vite và Oxlint |
 | Kiểm thử trình duyệt | 11/11 đạt | Tám ca kế thừa và ba ca mới |
 | Migration local | Đạt | Có backup trước migration bổ sung bảng ảnh đánh giá và yêu thích |
 
-Các kết quả trên là kiểm thử chức năng và hồi quy. Chúng không đo thông lượng cực đại, chưa thay thế kiểm thử bảo mật chuyên sâu và không chứng minh một giao dịch ví MoMo ngoài hệ thống đã hoàn tất.
+Các kết quả backend/frontend build và lint, 17 unit test và 30 integration test được chạy ngày 30/11/2026. Bộ 11 ca trình duyệt thuộc đợt xác minh trước, không được chạy lại trong lần cập nhật này. Các kiểm thử không đo thông lượng cực đại, chưa thay thế kiểm thử bảo mật chuyên sâu và không chứng minh giao dịch MoMo hoặc ZaloPay sandbox đầu cuối đã hoàn tất.
 
 ### 5.3 Kiểm thử giao dịch và phân quyền
 
@@ -413,7 +413,7 @@ Ca biểu đồ dương/âm sử dụng phản hồi giả lập riêng trong Pl
 
 Kết quả xác nhận các luồng đã chọn, gồm đánh giá có ảnh, yêu thích riêng tư và bảo toàn bộ lọc. Đây là bằng chứng chức năng trong phạm vi kiểm thử, chưa phải đánh giá tải lớn hoặc bảo mật chuyên sâu.
 
-Hệ thống chưa có kiểm duyệt đánh giá, quét nội dung ảnh hoặc tự dọn ảnh bị bỏ khỏi bản nháp. Rate limit chạy trong tiến trình; khi có nhiều instance cần cơ chế phân tán. MoMo online còn lỗi kết nối; vận chuyển và hoàn tiền có bước thủ công.
+Hệ thống chưa có kiểm duyệt đánh giá, quét nội dung ảnh hoặc tự dọn ảnh bị bỏ khỏi bản nháp. Rate limit chạy trong tiến trình; khi có nhiều instance cần cơ chế phân tán. MoMo online còn lỗi kết nối; workspace hiện chưa có khóa ZaloPay để chạy nghiệm thu đầu cuối. Vận chuyển và hoàn tiền có bước thủ công.
 
 ## Chương 6 Kết luận và hướng phát triển
 
@@ -423,11 +423,11 @@ Hệ thống chưa có kiểm duyệt đánh giá, quét nội dung ảnh hoặc
 
 Đợt nâng cấp trải nghiệm bổ sung đánh giá kèm tối đa 5 ảnh, lọc đánh giá, hiển thị phân loại đã mua, xem ảnh lớn, yêu thích theo tài khoản, sản phẩm liên quan và bảo toàn bộ lọc trên URL. Quyền sử dụng được kiểm tra ở backend và có các ràng buộc database hỗ trợ bảo vệ dữ liệu.
 
-Kết quả kiểm thử cung cấp cơ sở để trình diễn các chức năng đã chọn bằng dữ liệu demo. COD là phương thức trình diễn phù hợp cho quy trình giao và ghi nhận tiền thu tại thời điểm hoàn thiện. MoMo online chưa được xem là đạt nghiệm thu do lỗi kết nối ngoài ứng dụng còn tồn tại.
+Kết quả kiểm thử cung cấp cơ sở để trình diễn các chức năng đã chọn bằng dữ liệu demo. COD phù hợp để trình diễn quy trình giao và ghi nhận tiền thu. MoMo online chưa được nghiệm thu do lỗi kết nối từ hạ tầng hiện tại; ZaloPay đã có luồng tích hợp và kiểm tra chữ ký, nhưng workspace còn chờ bộ khóa sandbox để chạy giao dịch đầu cuối.
 
 ### 6.2 Hướng phát triển
 
-Ưu tiên tiếp theo là hoàn thiện tích hợp bên ngoài và khả năng vận hành. Nhóm này gồm khôi phục kết nối MoMo có xác nhận từ phía cung cấp, đối soát hãng vận chuyển và quản lý hoàn tiền qua giao dịch thực tế. Các chức năng này cần môi trường, tài khoản và dữ liệu phù hợp trước khi kiểm thử nghiệm thu.
+Ưu tiên tiếp theo là hoàn thiện tích hợp bên ngoài và khả năng vận hành. Nhóm này gồm cấu hình tài khoản ZaloPay sandbox và nghiệm thu giao dịch đầu cuối, xác nhận với MoMo nguyên nhân lỗi kết nối, đối soát hãng vận chuyển và quản lý hoàn tiền qua giao dịch thực tế. Các chức năng này cần môi trường, tài khoản và dữ liệu phù hợp trước khi kiểm thử nghiệm thu.
 
 Đối với trải nghiệm người mua, có thể bổ sung chỉnh sửa đánh giá trong thời hạn, phản hồi của shop, báo cáo nội dung không phù hợp và kiểm duyệt. Cần thiết kế rõ quyền, lịch sử chỉnh sửa và trạng thái hiển thị trước khi triển khai. Gợi ý hiện tại có thể mở rộng từ cùng danh mục sang các tín hiệu hành vi, nhưng cần cơ chế đồng ý và bảo vệ dữ liệu người dùng.
 
@@ -435,7 +435,7 @@ Về kỹ thuật, có thể chuyển media sang object storage, bổ sung dọn
 
 ## Tài liệu tham khảo
 
-Các tài liệu được truy cập ngày 17/11/2026. Phiên bản dependency cụ thể của ứng dụng được xác định từ package-lock và source trong repository.
+Các tài liệu MoMo và công nghệ được đối chiếu ngày 17/11/2026; tài liệu ZaloPay được đối chiếu ngày 30/11/2026. Phiên bản dependency cụ thể của ứng dụng được xác định từ package-lock và source trong repository.
 
 [1] React. Quick Start. https://react.dev/learn
 
@@ -451,13 +451,15 @@ Các tài liệu được truy cập ngày 17/11/2026. Phiên bản dependency c
 
 [7] Mã nguồn dự án. Repository project_nienluan, nhánh master. https://github.com/baodc24v7k505/project_nienluan
 
+[8] ZaloPay Developers. Tạo đơn hàng, callback và quy trình cấp sandbox. https://docs.zalopay.vn/docs/specs/order-create/; https://docs.zalopay.vn/docs/developer-tools/knowledge-base/callback/; https://docs.zalopay.vn/docs/developer-tools/integration-guide/
+
 ## Phụ lục A Triển khai và kiểm thử lại
 
 ### A.1 Cấu hình và migration
 
-Backend cần DATABASE_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, FRONTEND_URL và cấu hình thanh toán theo môi trường. Không đưa `.env` hoặc khóa production vào Git. Các URL phải khớp địa chỉ triển khai.
+Backend cần DATABASE_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, FRONTEND_URL và cấu hình MoMo/ZaloPay theo môi trường. ZaloPay sandbox cần ZALOPAY_APP_ID, ZALOPAY_KEY1, ZALOPAY_KEY2, ZALOPAY_CALLBACK_URL và ZALOPAY_REDIRECT_URL; các khóa phải được giữ trong secret store của Render, không đưa vào Git. Các URL callback cần HTTPS công khai và phải khớp domain triển khai.
 
-Migration mới `20261117050000_review_images_wishlist` bổ sung hai bảng, khóa ngoại và index, không xóa bảng cũ. Trước khi áp dụng ở môi trường có dữ liệu cần sao lưu và kiểm tra quyền DDL. Các lệnh cơ bản trong backend:
+Migration `20261117050000_review_images_wishlist` bổ sung bảng ảnh đánh giá/yêu thích; migration `20261130120000_add_zalopay_sandbox` bổ sung giá trị enum và mã giao dịch ZaloPay mà không xóa dữ liệu MoMo. Trước khi áp dụng ở môi trường có dữ liệu cần sao lưu và kiểm tra quyền DDL. Các lệnh cơ bản trong backend:
 
 ```text
 npm ci
@@ -496,7 +498,7 @@ Frontend: `https://ecom-tieuluan.vercel.app`. API: `https://ecom-backend-g2m7.on
 2. Mở sản phẩm, xem ảnh lớn và chọn SKU còn hàng.
 3. Lưu yêu thích, mở danh sách yêu thích và tải lại để kiểm tra dữ liệu được giữ.
 4. Quay lại danh mục bằng Back và kiểm tra bộ lọc.
-5. Mua ngay một SKU bằng COD, kiểm tra phí giao và thông tin nhận hàng.
+5. Mua ngay một SKU bằng COD, MoMo sandbox hoặc ZaloPay sandbox; chỉ tiếp tục ví sau khi cấu hình sandbox tương ứng.
 6. Chuyển sang tài khoản seller đúng shop để xác nhận, nhập vận đơn và đánh dấu giao hàng.
 7. Quay lại tài khoản khách, mở chi tiết đơn, chọn sao, nhập nhận xét và tải ảnh.
 8. Gửi đánh giá, mở trang sản phẩm, lọc có ảnh và xem ảnh lớn.
@@ -521,4 +523,4 @@ Frontend: `https://ecom-tieuluan.vercel.app`. API: `https://ecom-backend-g2m7.on
 
 **Yêu thích có dùng chung cho mọi khách không?** Không. Mỗi bản ghi có userId lấy từ phiên và productId, khóa ghép chống trùng. Cache frontend cũng được xóa khi đổi người dùng.
 
-**Vì sao chưa kết luận thanh toán MoMo online hoạt động?** Có thể tạo link ở local và kiểm tra callback trong integration, nhưng các yêu cầu từ hạ tầng online còn bị trả HTTP 403. Chưa có giao dịch sandbox online hoàn chỉnh được xác nhận trong đợt này.
+**Vì sao chưa kết luận thanh toán ví online hoạt động?** MoMo từng bị HTTP 403 từ hạ tầng online. ZaloPay mới được kiểm tra bằng unit test chữ ký; chưa cấu hình bộ khóa sandbox để thử giao dịch đầu cuối. Vì vậy chưa có đủ bằng chứng để kết luận các giao dịch ví đã được nghiệm thu.

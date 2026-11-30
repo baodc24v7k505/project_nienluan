@@ -5,7 +5,7 @@
 - `../../output/pdf/BAO_CAO_TIEU_LUAN_LE_GIA_BAO.pdf`: bản PDF để đọc và đối chiếu bố cục.
 - `assets/`: sơ đồ và ảnh chụp từ kiểm thử trên dữ liệu demo. Các ảnh đánh giá trong môi trường test là ảnh minh họa dùng để kiểm tra chức năng, không phải phản hồi khách thật.
 
-Đã soạn nội dung theo source và kết quả kiểm thử ngày 17/11/2026. Cần điền tên trường, khoa/bộ môn, học phần và giảng viên; đối chiếu tên sinh viên, mã số và quy định trình bày của trường trước khi nộp. Chưa có mẫu chính thức từ giảng viên nên không xem bố cục này là đã khớp một mẫu trường cụ thể.
+Nội dung cập nhật ngày 30/11/2026, bổ sung luồng ZaloPay sandbox và kết quả kiểm tra mã nguồn. MoMo và COD vẫn được giữ. Cần điền tên trường, khoa/bộ môn, học phần và giảng viên; đối chiếu tên sinh viên, mã số và quy định trình bày của trường trước khi nộp. Chưa có mẫu chính thức từ giảng viên nên không xem bố cục này là đã khớp một mẫu trường cụ thể.
 
 Sau khi cài dependency của frontend và Chromium cho Playwright, tạo lại bản HTML/PDF bằng:
 

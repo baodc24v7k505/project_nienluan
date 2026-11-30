@@ -24,7 +24,7 @@ Hệ thống thương mại điện tử phong cách Shopee với 3 vai trò:
 | Quản lý dữ liệu server (frontend) | TanStack Query (React Query) |
 | Form & validate (frontend) | React Hook Form + Zod |
 | State auth (frontend) | Zustand |
-| Thanh toán | Ví MoMo (test/sandbox công khai) + COD (thanh toán khi nhận hàng) |
+| Thanh toán | MoMo sandbox + ZaloPay sandbox + COD (thanh toán khi nhận hàng) |
 
 ---
 
@@ -161,7 +161,12 @@ Người bán mẫu đã có sẵn 1 shop được duyệt (`APPROVED`) và sả
 | `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN` | Thời hạn token (mặc định `15m` / `7d`) |
 | `PORT` | Cổng chạy backend, đồng thời là cổng WebSocket (mặc định `3000`) |
 | `FRONTEND_URL` | Địa chỉ frontend — dùng cho CORS (REST và WebSocket) |
-| `MOMO_*` | Thông tin test/sandbox công khai của MoMo — dùng để demo luồng thanh toán |
+| `MOMO_*` | Cấu hình sandbox MoMo hiện có |
+| `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2` | Thông tin sandbox do ZaloPay cấp; không dùng khóa mẫu |
+| `ZALOPAY_CREATE_URL`, `ZALOPAY_QUERY_URL` | Mặc định là các endpoint sandbox của ZaloPay |
+| `ZALOPAY_CALLBACK_URL`, `ZALOPAY_REDIRECT_URL` | URL callback backend HTTPS và URL trang kết quả frontend |
+
+ZaloPay sandbox cần tài khoản thử nghiệm và bộ `App ID`, `Key1`, `Key2` do ZaloPay cấp; yêu cầu tài khoản theo [hướng dẫn tích hợp sandbox chính thức](https://docs.zalopay.vn/docs/developer-tools/integration-guide/). Callback phải dùng URL HTTPS công khai để máy chủ ZaloPay gọi được. Không đưa các khóa này vào mã nguồn hoặc gửi trong chat.
 
 File `frontend/.env`:
 ```
@@ -299,6 +304,9 @@ git push -u origin main
    - `FRONTEND_URL` — để tạm `https://placeholder.vercel.app`, sẽ sửa lại ở bước 5 sau khi có domain Vercel thật
    - `MOMO_REDIRECT_URL` — tạm `https://placeholder.vercel.app/payment/momo/return`
    - `MOMO_IPN_URL` — `https://<domain-backend-thực-tế>/api/payments/momo/ipn`; cập nhật ngay khi Render cấp URL, không đoán domain theo tên service
+   - `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2` — nhập thông tin sandbox do ZaloPay cấp
+   - `ZALOPAY_CALLBACK_URL` — `https://<domain-backend-thực-tế>/api/payments/zalopay/callback`
+   - `ZALOPAY_REDIRECT_URL` — `https://<domain-frontend-vercel>/payment/zalopay/return`
 4. Bấm **Apply** — Render sẽ build và chạy `prisma migrate deploy` tự động để tạo bảng trên Neon
 5. Sau khi chạy xong, chạy seed dữ liệu mẫu 1 lần từ máy bạn, trỏ vào DB Neon:
    ```bash
@@ -320,17 +328,19 @@ git push -u origin main
 
 ### Bước 5 — Nối lại 2 chiều
 
-Quay lại Render, sửa 3 biến môi trường cho đúng domain Vercel thật:
+Quay lại Render, cập nhật các biến môi trường theo domain thật:
 - `FRONTEND_URL` = `https://<ten-project>.vercel.app`
 - `MOMO_REDIRECT_URL` = `https://<ten-project>.vercel.app/payment/momo/return`
 - `MOMO_IPN_URL` phải bằng `<địa-chỉ-backend-thực-tế>/api/payments/momo/ipn`, kiểm tra lại cả hậu tố domain Render
+- `ZALOPAY_CALLBACK_URL` = `https://<địa-chỉ-backend-thực-tế>/api/payments/zalopay/callback`
+- `ZALOPAY_REDIRECT_URL` = `https://<ten-project>.vercel.app/payment/zalopay/return`
 
 Lưu lại → Render tự redeploy với biến mới.
 
 ### Bước 6 — Kiểm tra
 
 1. Mở domain Vercel → đăng nhập bằng tài khoản mẫu (mục 6) → xác nhận API gọi được (không lỗi CORS)
-2. Test luồng mua hàng, chat real-time (mở 2 tab/2 tài khoản khác nhau), thanh toán MoMo sandbox
+2. Test luồng mua hàng, chat real-time (mở 2 tab/2 tài khoản khác nhau), thanh toán COD, MoMo sandbox và ZaloPay sandbox sau khi được cấp khóa
 3. Gửi link Vercel cho tester
 
 ### Cập nhật sau này

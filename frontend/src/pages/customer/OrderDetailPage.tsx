@@ -7,7 +7,7 @@ import { statusLabel, statusStyles } from "../../lib/orderStatus";
 import { CancelReasonModal } from "../../components/CancelReasonModal";
 import type { ShopOrderStatus } from "../../types/order";
 import { OrderFulfillment } from "../../components/OrderFulfillment";
-import { createMomoPayment } from "../../api/payments";
+import { createMomoPayment, createZaloPayPayment } from "../../api/payments";
 import { OrderRefunds } from "../../components/OrderRefunds";
 
 import { ReviewComposer } from "../../components/ReviewComposer";
@@ -25,8 +25,11 @@ export function OrderDetailPage() {
   const queryClient = useQueryClient();
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const pay = useMutation({
-    mutationFn: async () => {
-      const { payUrl } = await createMomoPayment(id!);
+    mutationFn: async (paymentMethod: string) => {
+      const { payUrl } =
+        paymentMethod === "ZALOPAY"
+          ? await createZaloPayPayment(id!)
+          : await createMomoPayment(id!);
       window.location.assign(payUrl);
     },
   });
@@ -87,7 +90,7 @@ export function OrderDetailPage() {
         </p>
       </div>
 
-      {order.paymentMethod === "MOMO" &&
+      {["MOMO", "ZALOPAY"].includes(order.paymentMethod) &&
         ["PENDING", "FAILED"].includes(order.paymentStatus) &&
         order.shopOrders.every((s) => s.status === "PENDING") && (
           <div className="mb-4 surface p-4">
@@ -99,9 +102,9 @@ export function OrderDetailPage() {
             <button
               disabled={pay.isPending}
               className="rounded bg-brand px-4 py-2 text-white"
-              onClick={() => pay.mutate()}
+              onClick={() => pay.mutate(order.paymentMethod)}
             >
-              Tiếp tục thanh toán MoMo
+              Tiếp tục thanh toán {order.paymentMethod === "ZALOPAY" ? "ZaloPay" : "MoMo"}
             </button>
             {pay.error && (
               <p className="mt-2 text-red-600">

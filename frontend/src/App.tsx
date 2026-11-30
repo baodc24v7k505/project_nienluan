@@ -40,6 +40,11 @@ const PaymentMomoReturnPage = lazy(() =>
     default: m.PaymentMomoReturnPage,
   })),
 );
+const PaymentZaloPayReturnPage = lazy(() =>
+  import("./pages/customer/PaymentZaloPayReturnPage").then((m) => ({
+    default: m.PaymentZaloPayReturnPage,
+  })),
+);
 const ChatPage = lazy(() =>
   import("./pages/chat/ChatPage").then((m) => ({ default: m.ChatPage })),
 );
@@ -210,6 +215,10 @@ function App() {
                 <Route
                   path="payment/momo/return"
                   element={<PaymentMomoReturnPage />}
+                />
+                <Route
+                  path="payment/zalopay/return"
+                  element={<PaymentZaloPayReturnPage />}
                 />
                 <Route
                   path="chat"

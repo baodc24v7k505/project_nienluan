@@ -24,8 +24,8 @@ fs.writeFileSync(path.join(assets, 'kien-truc.svg'), svg(920, 360,
   box(485, 45, 'NestJS API', ['Render', 'Nghiệp vụ và phân quyền']) +
   box(720, 45, 'PostgreSQL', ['Dữ liệu nghiệp vụ', 'MediaAsset']) +
   arrow(200, 87, 250, 87, 'HTTPS') + arrow(435, 87, 485, 87, 'HTTP JSON', 460, 53) + arrow(670, 87, 720, 87, 'Prisma') +
-  box(485, 240, 'MoMo sandbox', ['Dịch vụ bên ngoài', 'Tạo link và callback']) + arrow(578, 133, 578, 240, 'Tạo yêu cầu / IPN', 660, 194) +
-  '<text x="250" y="188" font-size="14">Socket.IO  Chat và thông báo</text><line x1="250" y1="203" x2="670" y2="203" stroke="#94a3b8" stroke-dasharray="6 5"/><text x="15" y="325" font-size="12" fill="#64748b">Database kiểm thử được tách riêng. MoMo online chưa hoàn tất nghiệm thu.</text>'
+  box(485, 240, 'MoMo / ZaloPay', ['Cổng thanh toán sandbox', 'Tạo link và callback']) + arrow(578, 133, 578, 240, 'Tạo yêu cầu / IPN', 660, 194) +
+  '<text x="250" y="188" font-size="14">Socket.IO  Chat và thông báo</text><line x1="250" y1="203" x2="670" y2="203" stroke="#94a3b8" stroke-dasharray="6 5"/><text x="15" y="325" font-size="12" fill="#64748b">Database kiểm thử được tách riêng. Ví trực tuyến chưa nghiệm thu đầu cuối.</text>'
 ));
 fs.writeFileSync(path.join(assets, 'du-lieu-thuong-mai.svg'), svg(920, 330,
   box(15, 25, 'User', ['Người mua hoặc seller']) + box(250, 25, 'Shop', ['Thuộc một seller']) + box(485, 25, 'Product', ['Thông tin hàng hóa']) + box(720, 25, 'ProductVariant', ['Giá và kho theo SKU']) +
@@ -110,8 +110,8 @@ ol{padding-left:7mm;margin:3mm 0 5mm}li{margin-bottom:2mm}
 const htmlFile = path.join(reportDir, 'BAO_CAO_TIEU_LUAN.html');
 fs.writeFileSync(htmlFile, html);
 console.log('Report HTML generated from editable Markdown and verified UI captures.');
-if (process.argv.includes('--pdf')) {
-  (async () => {
+if (process.argv.includes('--pdf') || process.env.BUILD_REPORT_PDF === '1') {
+  globalThis.__reportBuildPromise = (async () => {
     const { chromium } = require('../frontend/node_modules/@playwright/test');
     const browser = await chromium.launch();
     try {
@@ -125,5 +125,5 @@ if (process.argv.includes('--pdf')) {
       await page.pdf({ path: output, tagged: true, outline: true, printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: '<div style="font:9px Arial,sans-serif;color:#64748b;width:100%;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>' });
       console.log('PDF generated in output/pdf. Render and inspect the PDF before delivery.');
     } finally { await browser.close(); }
-  })().catch(error => { console.error(error.message); process.exitCode = 1; });
+  })().catch(error => { console.error(error.message); process.exitCode = 1; throw error; });
 }

@@ -146,7 +146,7 @@ export function AdminOverviewPage() {
               Cách tính dòng tiền
             </summary>
             <p className="mt-2">
-              MoMo tính theo ngày thanh toán; COD theo ngày giao và ghi nhận
+              Thanh toán online tính theo ngày thanh toán; COD theo ngày giao và ghi nhận
               thu. Khoản hoàn được trừ ở ngày xác nhận hoàn. Ngày có hoàn tiền
               lớn hơn tiền thu có thể âm. Đây là dòng tiền của giao dịch, chưa
               phải doanh thu phí của sàn.

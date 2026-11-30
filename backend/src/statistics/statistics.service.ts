@@ -137,7 +137,7 @@ export class StatisticsService {
         }
       }
     }
-    // Unassigned refunds are duplicate MoMo charges, received by the platform.
+    // Unassigned refunds are duplicate online charges, received by the platform.
     // Include that extra cash when it was detected, before subtracting its refund.
     for (const r of refunds.filter(
       (r) => !r.shopOrderId && within(r.createdAt),

@@ -1,7 +1,7 @@
 export type ShopOrderStatus =
   "PENDING" | "CONFIRMED" | "SHIPPING" | "DELIVERED" | "CANCELLED" | "RETURNED";
 
-export type PaymentMethod = "COD" | "MOMO";
+export type PaymentMethod = "COD" | "MOMO" | "ZALOPAY";
 export type PaymentStatus =
   "PENDING" | "PAID" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED";
 export type CancelledBy = "CUSTOMER" | "SELLER" | "ADMIN";
