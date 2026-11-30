@@ -77,7 +77,6 @@ export class ZaloPayService {
       cfg.appId <= 0 ||
       !cfg.key1 ||
       !cfg.key2 ||
-      !cfg.callbackUrl ||
       !cfg.redirectUrl
     ) {
       throw new ServiceUnavailableException({
@@ -96,7 +95,7 @@ export class ZaloPayService {
     const embedData = JSON.stringify({ redirecturl: cfg.redirectUrl });
     const amount = input.amount;
     const macInput = `${cfg.appId}|${appTransId}|${appUser}|${amount}|${appTime}|${embedData}|${item}`;
-    const body = {
+    const body: Record<string, unknown> = {
       app_id: cfg.appId,
       app_user: appUser,
       app_trans_id: appTransId,
@@ -104,12 +103,12 @@ export class ZaloPayService {
       expire_duration_seconds: 1800,
       amount,
       description: `Thanh toan don ${input.orderId}`.slice(0, 256),
-      callback_url: cfg.callbackUrl,
       item,
       embed_data: embedData,
       bank_code: '',
       mac: this.hmac(macInput, cfg.key1),
     };
+    if (cfg.callbackUrl) body.callback_url = cfg.callbackUrl;
 
     let response: Response;
     let payload: unknown;

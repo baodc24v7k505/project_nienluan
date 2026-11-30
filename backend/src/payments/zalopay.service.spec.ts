@@ -78,6 +78,33 @@ describe('ZaloPay sandbox integration', () => {
     ).toBeNull();
   });
 
+  it('supports local sandbox redirects when no public callback URL is configured', async () => {
+    service = new ZaloPayService(
+      new ConfigService({ ...config, ZALOPAY_CALLBACK_URL: '' }),
+    );
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          return_code: 1,
+          order_url: 'https://qcgateway.zalopay.vn/pay/demo',
+        }),
+        { status: 200 },
+      ),
+    );
+
+    await service.createPayment({
+      orderId: 'order-local',
+      customerId: 'customer-local',
+      providerOrderId: '261130_local_order',
+      amount: 50000,
+      createdAt: new Date('2026-11-30T10:00:00.000Z'),
+    });
+
+    const [, init] = fetchMock.mock.calls[0];
+    const body = JSON.parse(init?.body as string) as Record<string, unknown>;
+    expect(body.callback_url).toBeUndefined();
+  });
+
   it('verifies the signed redirect and refuses a mismatched App ID', () => {
     const values = {
       appid: '1234',

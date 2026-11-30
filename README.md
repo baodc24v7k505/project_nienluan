@@ -157,6 +157,7 @@ Người bán mẫu đã có sẵn 1 shop được duyệt (`APPROVED`) và sả
 | Biến | Ý nghĩa |
 |---|---|
 | `DATABASE_URL` | Chuỗi kết nối tới PostgreSQL |
+| `DIRECT_URL` | Tuỳ chọn: URL kết nối trực tiếp PostgreSQL chỉ dùng cho Prisma CLI. Nếu Neon `DATABASE_URL` có `-pooler`, script tự suy ra direct host cho lệnh Prisma; runtime vẫn dùng URL pooler. |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | Khoá bí mật ký token — **đổi giá trị thật khi triển khai production**. Cũng dùng để xác thực kết nối WebSocket (chat/thông báo) |
 | `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN` | Thời hạn token (mặc định `15m` / `7d`) |
 | `PORT` | Cổng chạy backend, đồng thời là cổng WebSocket (mặc định `3000`) |
@@ -292,6 +293,7 @@ git push -u origin main
 3. Vào **Connection Details**, copy chuỗi kết nối dạng:
    `postgresql://<user>:<password>@<host>/<db>?sslmode=require`
 4. Giữ lại chuỗi này — sẽ dùng làm `DATABASE_URL` ở bước 3
+5. Dùng chuỗi có `-pooler` làm `DATABASE_URL`. Script Prisma trong project tự đổi sang direct host khi chạy migration; có thể khai báo thêm `DIRECT_URL` nếu muốn nhập riêng URL trực tiếp từ Neon.
 
 ### Bước 3 — Deploy Backend lên Render
 
@@ -300,7 +302,7 @@ git push -u origin main
 1. Đăng nhập [render.com](https://render.com) bằng GitHub
 2. **New** → **Blueprint** → chọn repo vừa push → Render tự đọc `render.yaml` và tạo service `ecom-backend`
 3. Trước khi bấm Apply, điền các biến môi trường được đánh dấu "cần nhập" (`sync: false`):
-   - `DATABASE_URL` — chuỗi kết nối Neon ở bước 2
+   - `DATABASE_URL` — chuỗi kết nối Neon có `-pooler` ở hostname
    - `FRONTEND_URL` — để tạm `https://placeholder.vercel.app`, sẽ sửa lại ở bước 5 sau khi có domain Vercel thật
    - `MOMO_REDIRECT_URL` — tạm `https://placeholder.vercel.app/payment/momo/return`
    - `MOMO_IPN_URL` — `https://<domain-backend-thực-tế>/api/payments/momo/ipn`; cập nhật ngay khi Render cấp URL, không đoán domain theo tên service
