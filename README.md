@@ -335,6 +335,8 @@ Quay lại Render, cập nhật các biến môi trường theo domain thật:
 - `ZALOPAY_CALLBACK_URL` = `https://<địa-chỉ-backend-thực-tế>/api/payments/zalopay/callback`
 - `ZALOPAY_REDIRECT_URL` = `https://<ten-project>.vercel.app/payment/zalopay/return`
 
+Project dùng AppID/Key1/Key2 Merchant sandbox công khai theo tài liệu ZaloPay để tiện trình diễn. Đây là khóa môi trường thử nghiệm, không dùng cho giao dịch thật. Nếu Render chưa nhận các giá trị trong `render.yaml`, kiểm tra và đồng bộ Blueprint rồi redeploy service.
+
 Lưu lại → Render tự redeploy với biến mới.
 
 ### Bước 6 — Kiểm tra
