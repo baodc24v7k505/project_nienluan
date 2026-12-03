@@ -39,6 +39,12 @@ export function SellerOrdersPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      {mutation.error && (
+        <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          {(mutation.error as any).response?.data?.message ??
+            "Cập nhật trạng thái thất bại. Vui lòng kiểm tra thông tin đơn hàng."}
+        </p>
+      )}
       {data?.items.map((so) => (
         <div key={so.id} className="surface p-4">
           <div className="mb-2 flex items-center justify-between text-sm text-slate-500">
@@ -77,13 +83,19 @@ export function SellerOrdersPage() {
             <div className="flex gap-2">
               {nextStatus[so.status] && (
                 <button
+                  type="button"
+                  disabled={
+                    mutation.isPending ||
+                    (nextStatus[so.status] === "SHIPPING" &&
+                      (!so.carrier?.trim() || !so.trackingCode?.trim()))
+                  }
                   onClick={() =>
                     mutation.mutate({
                       id: so.id,
                       status: nextStatus[so.status]!,
                     })
                   }
-                  className="rounded-md bg-slate-900 px-3 py-1.5 text-xs text-white hover:bg-slate-700"
+                  className="rounded-md bg-slate-900 px-3 py-1.5 text-xs text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Chuyển sang {statusLabel[nextStatus[so.status]!]}
                 </button>
@@ -98,6 +110,12 @@ export function SellerOrdersPage() {
               )}
             </div>
           </div>
+          {so.status === "CONFIRMED" &&
+            (!so.carrier?.trim() || !so.trackingCode?.trim()) && (
+              <p className="mt-2 text-xs text-amber-700">
+                Hãy nhập và lưu đơn vị vận chuyển cùng mã vận đơn bên dưới trước khi chuyển đơn sang Đang giao.
+              </p>
+            )}
           <OrderFulfillment order={so} mode="seller" />
         </div>
       ))}
@@ -114,12 +132,6 @@ export function SellerOrdersPage() {
             mutation.mutate({ id: cancelTarget, status: "CANCELLED", reason })
           }
         />
-      )}
-      {mutation.error && (
-        <p className="text-red-600">
-          {(mutation.error as any).response?.data?.message ??
-            "Cập nhật thất bại"}
-        </p>
       )}
       {data && (
         <Pagination
