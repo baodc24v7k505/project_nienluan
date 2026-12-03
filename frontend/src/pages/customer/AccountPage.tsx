@@ -6,6 +6,8 @@ import { createAddress, listAddresses } from "../../api/addresses";
 import { useAuthStore } from "../../store/auth.store";
 import type { User } from "../../types/auth";
 import type { Address } from "../../types/order";
+import { getMyWallet } from "../../api/wallet";
+import { formatVnd } from "../../lib/format";
 
 export function AccountPage() {
   const user = useAuthStore((s) => s.user)!,
@@ -16,6 +18,11 @@ export function AccountPage() {
   const { data: addresses } = useQuery({
     queryKey: ["addresses"],
     queryFn: listAddresses,
+    enabled: user.role === "CUSTOMER",
+  });
+  const { data: wallet } = useQuery({
+    queryKey: ["wallet"],
+    queryFn: getMyWallet,
     enabled: user.role === "CUSTOMER",
   });
   const mutation = useMutation({
@@ -68,6 +75,55 @@ export function AccountPage() {
           Lưu thông tin
         </button>
       </form>
+      {user.role === "CUSTOMER" && (
+        <section className="space-y-3 surface p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-semibold">Ví sàn</h2>
+              <p className="text-sm text-slate-500">
+                Dùng số dư để thanh toán đơn hàng hoặc nhận tiền hoàn trả.
+              </p>
+            </div>
+            <strong className="text-lg text-brand">
+              {formatVnd(Number(wallet?.balance ?? 0))}
+            </strong>
+          </div>
+          <p className="text-xs text-slate-500">
+            Ví hiện chỉ nhận tiền hoàn đơn đã được quản trị viên duyệt; chưa hỗ
+            trợ nạp hoặc rút tiền.
+          </p>
+          <div className="divide-y divide-slate-100">
+            {wallet?.transactions.map((entry) => (
+              <div
+                key={entry.id}
+                className="flex items-center justify-between gap-3 py-2 text-sm"
+              >
+                <span>
+                  {entry.description}
+                  <span className="block text-xs text-slate-400">
+                    {new Date(entry.createdAt).toLocaleString("vi-VN")}
+                  </span>
+                </span>
+                <span
+                  className={
+                    Number(entry.amount) >= 0
+                      ? "font-medium text-emerald-700"
+                      : "font-medium text-slate-700"
+                  }
+                >
+                  {Number(entry.amount) > 0 ? "+" : ""}
+                  {formatVnd(Number(entry.amount))}
+                </span>
+              </div>
+            ))}
+            {!wallet?.transactions.length && (
+              <p className="py-3 text-sm text-slate-400">
+                Chưa có giao dịch ví.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
       <form
         className="space-y-3 surface p-5"
         onSubmit={(e) => {

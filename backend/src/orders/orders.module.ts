@@ -5,9 +5,10 @@ import { AdminOrdersController } from './admin-orders.controller';
 import { OrdersService } from './orders.service';
 import { VouchersModule } from '../vouchers/vouchers.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { WalletModule } from '../wallet/wallet.module';
 
 @Module({
-  imports: [VouchersModule, NotificationsModule],
+  imports: [VouchersModule, NotificationsModule, WalletModule],
   controllers: [
     OrdersController,
     SellerOrdersController,

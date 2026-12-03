@@ -1,34 +1,51 @@
 import { useState } from "react";
 import { apiClient } from "../api/client";
-export function ImageUpload({ onUpload }: { onUpload: (url: string) => void }) {
+export function ImageUpload({
+  onUpload,
+  acceptVideo = false,
+}: {
+  onUpload: (url: string) => void;
+  acceptVideo?: boolean;
+}) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   return (
     <div className="text-xs">
       <label className="inline-block cursor-pointer rounded border border-slate-300 bg-white px-3 py-2">
-        {busy ? "Đang tải ảnh..." : "Tải ảnh từ máy (tối đa 2MB)"}
+        {busy
+          ? "Đang tải tệp..."
+          : `Tải ${acceptVideo ? "ảnh/video" : "ảnh"} từ máy (tối đa ${acceptVideo ? "20MB" : "2MB"})`}
         <input
           className="hidden"
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept={
+            acceptVideo
+              ? "image/jpeg,image/png,image/webp,video/mp4,video/webm"
+              : "image/jpeg,image/png,image/webp"
+          }
           disabled={busy}
           onChange={async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
             setError("");
-            if (file.size > 2 * 1024 * 1024) {
-              setError("Ảnh vượt quá 2MB");
+            const maxBytes = acceptVideo ? 20 * 1024 * 1024 : 2 * 1024 * 1024;
+            if (file.size > maxBytes) {
+              setError(`Tệp vượt quá ${acceptVideo ? "20MB" : "2MB"}`);
               return;
             }
             setBusy(true);
             try {
               const form = new FormData();
               form.append("file", file);
-              const { data } = await apiClient.post<{ url: string }>(
-                "/media",
-                form,
+              const { data } = await apiClient.post<{
+                url: string;
+                mimeType: string;
+              }>("/media", form);
+              onUpload(
+                data.mimeType.startsWith("video/")
+                  ? `${data.url}#video`
+                  : data.url,
               );
-              onUpload(data.url);
             } catch (err: any) {
               setError(err.response?.data?.message ?? "Không tải được ảnh");
             } finally {

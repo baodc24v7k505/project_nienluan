@@ -24,6 +24,7 @@ import { AdvertisementsModule } from './advertisements/advertisements.module';
 import { MediaModule } from './media/media.module';
 import { RateLimitGuard } from './common/guards/rate-limit.guard';
 import { WishlistModule } from './wishlist/wishlist.module';
+import { WalletModule } from './wallet/wallet.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { WishlistModule } from './wishlist/wishlist.module';
     AdvertisementsModule,
     MediaModule,
     WishlistModule,
+    WalletModule,
   ],
   controllers: [AppController],
   providers: [

@@ -1,7 +1,7 @@
 export type ShopOrderStatus =
   "PENDING" | "CONFIRMED" | "SHIPPING" | "DELIVERED" | "CANCELLED" | "RETURNED";
 
-export type PaymentMethod = "COD" | "MOMO" | "ZALOPAY";
+export type PaymentMethod = "COD" | "MOMO" | "ZALOPAY" | "WALLET";
 export type PaymentStatus =
   "PENDING" | "PAID" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED";
 export type CancelledBy = "CUSTOMER" | "SELLER" | "ADMIN";
@@ -73,10 +73,18 @@ export interface ShopOrder {
     createdAt: string;
   }[];
   returnRequest: {
+    id: string;
     reason: string;
     evidenceUrls: string[];
-    status: "REQUESTED" | "APPROVED" | "REJECTED" | "RECEIVED";
-    resolution: string | null;
+    status:
+      | "REQUESTED"
+      | "SELLER_APPROVED"
+      | "SELLER_REJECTED"
+      | "APPROVED"
+      | "REJECTED"
+      | "REFUNDED";
+    sellerResolution: string | null;
+    adminResolution: string | null;
   } | null;
   refunds: Refund[];
   id: string;

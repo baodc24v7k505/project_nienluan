@@ -6,6 +6,7 @@ import { checkout, quoteOrder, type CheckoutPayload } from "../../api/orders";
 import { createMomoPayment, createZaloPayPayment } from "../../api/payments";
 import { formatVnd } from "../../lib/format";
 import type { Order, PaymentMethod } from "../../types/order";
+import { getMyWallet } from "../../api/wallet";
 
 export function CheckoutPage() {
   const location = useLocation(),
@@ -26,6 +27,10 @@ export function CheckoutPage() {
   const { data: addresses } = useQuery({
     queryKey: ["addresses"],
     queryFn: listAddresses,
+  });
+  const { data: wallet } = useQuery({
+    queryKey: ["wallet"],
+    queryFn: getMyWallet,
   });
   useEffect(() => {
     if (!addressId && addresses?.length)
@@ -60,6 +65,7 @@ export function CheckoutPage() {
       setCreated(order);
       qc.invalidateQueries({ queryKey: ["cart"] });
       qc.invalidateQueries({ queryKey: ["my-orders"] });
+      qc.invalidateQueries({ queryKey: ["wallet"] });
       if (order.paymentMethod === "MOMO" && order.paymentStatus !== "PAID") {
         const { payUrl } = await createMomoPayment(order.id);
         window.location.assign(payUrl);
@@ -164,7 +170,7 @@ export function CheckoutPage() {
           </section>
           <section className="surface p-4">
             <h2 className="mb-3 font-semibold">Thanh toán</h2>
-            {(["COD", "MOMO", "ZALOPAY"] as const).map((m) => (
+            {(["COD", "MOMO", "ZALOPAY", "WALLET"] as const).map((m) => (
               <label key={m} className="mb-2 flex gap-2 rounded border p-3">
                 <input
                   disabled={!!created}
@@ -176,12 +182,24 @@ export function CheckoutPage() {
                   ? "Thanh toán khi nhận hàng"
                   : m === "MOMO"
                     ? "Ví MoMo (sandbox)"
-                    : "ZaloPay (sandbox)"}
+                    : m === "ZALOPAY"
+                      ? "ZaloPay (sandbox)"
+                      : `Ví sàn · số dư ${Number(wallet?.balance ?? 0).toLocaleString("vi-VN")}đ`}
               </label>
             ))}
             <p className="text-xs text-slate-500">
-              MoMo và ZaloPay giữ hàng trong 30 phút. Đơn hết hạn được hủy và hoàn kho.
+              Ví sàn hiện nhận tiền hoàn trả đã được admin duyệt; không hỗ trợ
+              nạp/rút tiền. MoMo và ZaloPay giữ hàng trong 30 phút.
             </p>
+            {paymentMethod === "WALLET" &&
+              quote.data &&
+              Number(wallet?.balance ?? 0) < quote.data.totalAmount && (
+                <p className="mt-2 text-xs text-red-600">
+                  Số dư ví chưa đủ. Cần{" "}
+                  {quote.data.totalAmount.toLocaleString("vi-VN")}đ, hiện có{" "}
+                  {Number(wallet?.balance ?? 0).toLocaleString("vi-VN")}đ.
+                </p>
+              )}
           </section>
           <section className="surface p-4">
             <h2 className="mb-2 font-semibold">Giao hàng tiêu chuẩn</h2>
@@ -284,7 +302,10 @@ export function CheckoutPage() {
               place.isPending ||
               (!created &&
                 (!quote.data || quote.isFetching || !!quote.error)) ||
-              !addressId
+              !addressId ||
+              (paymentMethod === "WALLET" &&
+                !!quote.data &&
+                Number(wallet?.balance ?? 0) < quote.data.totalAmount)
             }
             className="mt-4 w-full rounded bg-brand py-3 text-white disabled:opacity-50"
           >

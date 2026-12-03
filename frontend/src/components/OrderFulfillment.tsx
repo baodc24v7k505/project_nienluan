@@ -33,6 +33,7 @@ export function OrderFulfillment({
       qc.invalidateQueries({ queryKey: ["my-orders"] });
       qc.invalidateQueries({ queryKey: ["seller-orders"] });
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      qc.invalidateQueries({ queryKey: ["wallet"] });
     },
   });
   const button =
@@ -47,7 +48,24 @@ export function OrderFulfillment({
     Date.now() - new Date(order.deliveredAt).getTime() <= 7 * 86400000;
   return (
     <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 text-sm">
-      {mode === 'seller' && order.status === 'DELIVERED' && order.order?.paymentMethod === 'COD' && Number(order.paidAmount) < Number(order.totalAmount) && <div className="rounded bg-amber-50 p-3 text-xs"><p>Đơn cũ đã giao nhưng chưa ghi nhận tiền COD. Chỉ xác nhận nếu đã thu tiền thực tế.</p><button disabled={mutation.isPending} className={button} onClick={() => mutation.mutate(() => collectCod(order.id))}>Xác nhận đã thu COD</button></div>}
+      {mode === "seller" &&
+        order.status === "DELIVERED" &&
+        order.order?.paymentMethod === "COD" &&
+        Number(order.paidAmount) < Number(order.totalAmount) && (
+          <div className="rounded bg-amber-50 p-3 text-xs">
+            <p>
+              Đơn cũ đã giao nhưng chưa ghi nhận tiền COD. Chỉ xác nhận nếu đã
+              thu tiền thực tế.
+            </p>
+            <button
+              disabled={mutation.isPending}
+              className={button}
+              onClick={() => mutation.mutate(() => collectCod(order.id))}
+            >
+              Xác nhận đã thu COD
+            </button>
+          </div>
+        )}
       <div className="grid grid-cols-2 gap-1 text-xs text-slate-600">
         <span>Tiền hàng</span>
         <span className="text-right">{formatVnd(order.subtotal)}</span>
@@ -129,8 +147,8 @@ export function OrderFulfillment({
             }}
           >
             <p className="text-xs text-slate-500">
-              Yêu cầu áp dụng cho toàn bộ đơn của shop. Hàng được hoàn kho sau
-              khi shop xác nhận nhận lại.
+              Yêu cầu áp dụng cho toàn bộ đơn của shop. Shop phản hồi trước,
+              admin quyết định cuối cùng; nếu duyệt, tiền sẽ vào ví sàn.
             </p>
             <textarea
               required
@@ -143,6 +161,7 @@ export function OrderFulfillment({
             />
             {evidence.length < 5 && (
               <ImageUpload
+                acceptVideo
                 onUpload={(url) => setEvidence((rows) => [...rows, url])}
               />
             )}
@@ -156,11 +175,18 @@ export function OrderFulfillment({
                     setEvidence((rows) => rows.filter((x) => x !== url))
                   }
                 >
-                  <img
-                    alt="Bằng chứng"
-                    src={url}
-                    className="h-16 w-16 rounded object-cover"
-                  />
+                  {url.includes("#video") ? (
+                    <video
+                      src={url}
+                      className="h-16 w-20 rounded bg-black object-cover"
+                    />
+                  ) : (
+                    <img
+                      alt="Bằng chứng"
+                      src={url}
+                      className="h-16 w-16 rounded object-cover"
+                    />
+                  )}
                 </button>
               ))}
             </div>
@@ -173,80 +199,105 @@ export function OrderFulfillment({
       {request && (
         <div className="space-y-2 rounded bg-amber-50 p-3">
           <p className="font-medium">
-            Trả hàng:{" "}
+            Yêu cầu trả hàng:{" "}
             {
               {
-                REQUESTED: "Chờ xử lý",
-                APPROVED: "Được chấp thuận – chờ nhận hàng",
-                REJECTED: "Đã từ chối",
-                RECEIVED: "Đã nhận hàng trả lại",
+                REQUESTED: "Chờ shop xem xét",
+                SELLER_APPROVED: "Shop đồng ý · chờ admin duyệt",
+                SELLER_REJECTED: "Shop từ chối · chờ admin quyết định",
+                APPROVED: "Admin đã duyệt",
+                REJECTED: "Admin không duyệt",
+                REFUNDED: "Đã hoàn vào ví sàn",
               }[request.status]
             }
           </p>
-          <p className="text-xs">Lý do: {request.reason}</p>
-          {request.resolution && (
-            <p className="text-xs">Phản hồi: {request.resolution}</p>
+          <p className="text-xs">Lý do khách gửi: {request.reason}</p>
+          {request.sellerResolution && (
+            <p className="text-xs">Ý kiến shop: {request.sellerResolution}</p>
           )}
-          <div className="flex gap-2">
+          {request.adminResolution && (
+            <p className="text-xs">
+              Quyết định admin: {request.adminResolution}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
             {request.evidenceUrls.map((url) => (
               <a key={url} href={url} target="_blank" rel="noreferrer">
-                <img
-                  src={url}
-                  alt="Ảnh bằng chứng"
-                  className="h-16 w-16 rounded object-cover"
-                />
+                {url.includes("#video") ? (
+                  <video
+                    src={url}
+                    controls
+                    className="h-24 max-w-40 rounded bg-black"
+                  />
+                ) : (
+                  <img
+                    src={url}
+                    alt="Ảnh bằng chứng"
+                    className="h-16 w-16 rounded object-cover"
+                  />
+                )}
               </a>
             ))}
           </div>
-          {(mode === "seller" || mode === "admin") &&
-            [
-              "REQUESTED",
-              "APPROVED",
-              ...(mode === "admin" ? ["REJECTED"] : []),
-            ].includes(request.status) && (
-              <div className="space-y-2">
-                <textarea
-                  minLength={3}
-                  className={input}
-                  value={resolution}
-                  onChange={(e) => setResolution(e.target.value)}
-                  placeholder="Nhập phản hồi hoặc biên bản nhận hàng"
-                />
-                <div className="flex flex-wrap gap-2">
-                  {(request.status === "APPROVED"
-                    ? [{ status: "RECEIVED", label: "Đã nhận lại hàng" }]
-                    : [
-                        { status: "APPROVED", label: "Chấp thuận" },
-                        ...(request.status === "REQUESTED"
-                          ? [{ status: "REJECTED", label: "Từ chối" }]
-                          : []),
-                      ]
-                  ).map((a) => (
-                    <button
-                      key={a.status}
-                      className={button}
-                      disabled={
-                        mutation.isPending || resolution.trim().length < 3
-                      }
-                      onClick={() =>
-                        mutation.mutate(() =>
-                          resolveReturn(
-                            order.id,
-                            a.status,
-                            resolution,
-                            mode === "admin",
-                          ),
-                        )
-                      }
-                    >
-                      {a.label}
-                    </button>
-                  ))}
-                </div>
+          {((mode === "seller" && request.status === "REQUESTED") ||
+            (mode === "admin" &&
+              ["SELLER_APPROVED", "SELLER_REJECTED"].includes(
+                request.status,
+              ))) && (
+            <div className="space-y-2">
+              <textarea
+                minLength={3}
+                className={input}
+                value={resolution}
+                onChange={(e) => setResolution(e.target.value)}
+                placeholder={
+                  mode === "seller"
+                    ? "Ý kiến của shop và lý do"
+                    : "Lý do quyết định cuối cùng"
+                }
+              />
+              <div className="flex flex-wrap gap-2">
+                {(mode === "seller"
+                  ? [
+                      { status: "SELLER_APPROVED", label: "Shop đồng ý" },
+                      { status: "SELLER_REJECTED", label: "Shop từ chối" },
+                    ]
+                  : [
+                      { status: "APPROVED", label: "Duyệt và hoàn vào ví" },
+                      { status: "REJECTED", label: "Không duyệt" },
+                    ]
+                ).map((action) => (
+                  <button
+                    key={action.status}
+                    className={button}
+                    disabled={
+                      mutation.isPending || resolution.trim().length < 3
+                    }
+                    onClick={() =>
+                      mutation.mutate(() =>
+                        resolveReturn(
+                          order.id,
+                          action.status,
+                          resolution,
+                          mode === "admin",
+                        ),
+                      )
+                    }
+                  >
+                    {action.label}
+                  </button>
+                ))}
               </div>
-            )}
+              {mode === "admin" && (
+                <p className="text-xs text-slate-600">
+                  Khi duyệt, hệ thống ghi nhận hoàn tiền vào ví khách và cập
+                  nhật sổ giao dịch tự động.
+                </p>
+              )}
+            </div>
+          )}
         </div>
-      )}
+      )}{" "}
       {order.refunds?.map((r) => (
         <div key={r.id} className="space-y-2 rounded bg-purple-50 p-3 text-xs">
           <p>

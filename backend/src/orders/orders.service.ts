@@ -27,6 +27,7 @@ import {
   ShippingDto,
 } from './dto/fulfillment.dto';
 import type { AuthUser } from '../auth/types/auth-user.type';
+import { WalletService } from '../wallet/wallet.service';
 
 const DETAILS = {
   shop: { select: { id: true, name: true } },
@@ -72,6 +73,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly vouchersService: VouchersService,
     private readonly notificationsService: NotificationsService,
+    private readonly walletService: WalletService,
   ) {}
   onModuleInit() {
     if (process.env.NODE_ENV === 'test') return;
@@ -230,6 +232,15 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         if (existing) return { order: existing, owners: [] as string[] };
       }
       const q = await this.quoteIn(tx, customerId, dto);
+      if (dto.paymentMethod === 'WALLET') {
+        const wallet = await tx.wallet.findUnique({
+          where: { userId: customerId },
+        });
+        if (!wallet || Number(wallet.balance) < q.totalAmount)
+          throw new BadRequestException(
+            'Số dư ví sàn không đủ để thanh toán đơn hàng',
+          );
+      }
       const address = await tx.address.findFirst({
         where: { id: dto.addressId, userId: customerId },
       });
@@ -261,14 +272,20 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
           totalAmount: q.totalAmount,
           discountAmount: q.discountAmount,
           voucherCode: q.voucher?.code,
-          paymentStatus: q.totalAmount === 0 ? 'PAID' : 'PENDING',
+          paymentStatus:
+            dto.paymentMethod === 'WALLET' || q.totalAmount === 0
+              ? 'PAID'
+              : 'PENDING',
           expiresAt: ['MOMO', 'ZALOPAY'].includes(dto.paymentMethod)
             ? new Date(Date.now() + 30 * 60000)
             : null,
           payment: {
             create: {
               method: dto.paymentMethod,
-              status: q.totalAmount === 0 ? 'PAID' : 'PENDING',
+              status:
+                dto.paymentMethod === 'WALLET' || q.totalAmount === 0
+                  ? 'PAID'
+                  : 'PENDING',
             },
           },
           shopOrders: {
@@ -278,6 +295,10 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
               discountAmount: s.discountAmount,
               shippingFee: s.shippingFee,
               totalAmount: s.totalAmount,
+              paidAmount:
+                dto.paymentMethod === 'WALLET' || q.totalAmount === 0
+                  ? s.totalAmount
+                  : 0,
               history: {
                 create: {
                   status: 'PENDING',
@@ -312,6 +333,13 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
             amount: q.discountAmount,
           },
         });
+      if (dto.paymentMethod === 'WALLET' && q.totalAmount > 0)
+        await this.walletService.debitIn(
+          tx,
+          customerId,
+          q.totalAmount,
+          order.id,
+        );
       if (!dto.directItem)
         await tx.cartItem.deleteMany({
           where: { userId: customerId, id: { in: q.items.map((i) => i.id) } },
@@ -373,7 +401,10 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     reason: string,
     by: CancelledBy,
   ) {
-    const so = await tx.shopOrder.findUniqueOrThrow({ where: { id } });
+    const so = await tx.shopOrder.findUniqueOrThrow({
+      where: { id },
+      include: { order: { select: { customerId: true, paymentMethod: true } } },
+    });
     const update = await tx.shopOrder.updateMany({
       where: { id, status: { in: ['PENDING', 'CONFIRMED'] } },
       data: { status: 'CANCELLED', cancelReason: reason, cancelledBy: by },
@@ -384,7 +415,28 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     await tx.orderStatusHistory.create({
       data: { shopOrderId: id, status: 'CANCELLED', actorId, note: reason },
     });
-    await requestRefund(tx, id, reason);
+    if (so.order.paymentMethod === 'WALLET' && Number(so.paidAmount) > 0) {
+      const refund = await tx.refund.create({
+        data: {
+          orderId: so.orderId,
+          shopOrderId: so.id,
+          amount: so.paidAmount,
+          reason,
+          status: 'COMPLETED',
+          reference: `WALLET-CANCEL-${so.id.slice(0, 8)}`,
+          completedAt: new Date(),
+        },
+      });
+      await this.walletService.creditRefundIn(
+        tx,
+        so.order.customerId,
+        refund.amount,
+        refund.id,
+        so.orderId,
+      );
+    } else {
+      await requestRefund(tx, id, reason);
+    }
     const active = await tx.shopOrder.count({
       where: {
         orderId: so.orderId,
@@ -634,42 +686,107 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       });
       const request = so?.returnRequest;
       if (!so || !request)
-        throw new NotFoundException('Không tìm thấy yêu cầu');
-      const allowed =
-        request.status === 'REQUESTED'
-          ? ['APPROVED', 'REJECTED']
-          : request.status === 'APPROVED'
-            ? ['RECEIVED']
-            : request.status === 'REJECTED' && user.role === 'ADMIN'
-              ? ['APPROVED']
-              : [];
-      if (!allowed.includes(dto.status))
-        throw new ConflictException(
-          'Không thể cập nhật yêu cầu sang trạng thái này',
+        throw new NotFoundException('Không tìm thấy yêu cầu trả hàng');
+      const resolution = dto.resolution.trim();
+
+      if (user.role === Role.SELLER) {
+        if (
+          request.status !== 'REQUESTED' ||
+          !['SELLER_APPROVED', 'SELLER_REJECTED'].includes(dto.status)
+        )
+          throw new ConflictException('Yêu cầu này đã được shop xem xét');
+        return tx.returnRequest.update({
+          where: { shopOrderId: id },
+          data: {
+            status: dto.status,
+            sellerResolution: resolution,
+            sellerReviewedAt: new Date(),
+          },
+        });
+      }
+
+      if (
+        user.role !== Role.ADMIN ||
+        !['SELLER_APPROVED', 'SELLER_REJECTED'].includes(request.status) ||
+        !['APPROVED', 'REJECTED'].includes(dto.status)
+      )
+        throw new ConflictException('Chưa đủ điều kiện để admin xử lý yêu cầu');
+
+      if (dto.status === 'APPROVED') {
+        if (so.status !== 'DELIVERED' || Number(so.paidAmount) <= 0)
+          throw new ConflictException(
+            'Không thể hoàn vì đơn chưa ghi nhận thanh toán',
+          );
+        const order = await tx.order.findUniqueOrThrow({
+          where: { id: so.orderId },
+        });
+        const refund = await tx.refund.create({
+          data: {
+            orderId: so.orderId,
+            shopOrderId: so.id,
+            amount: so.paidAmount,
+            reason: `Admin duyệt trả hàng: ${resolution}`,
+            status: 'COMPLETED',
+            reference: `WALLET-${request.id.slice(0, 8)}`,
+            completedAt: new Date(),
+          },
+        });
+        await this.walletService.creditRefundIn(
+          tx,
+          order.customerId,
+          refund.amount,
+          refund.id,
+          so.orderId,
         );
-      if (dto.status === 'RECEIVED') {
-        if (so.status !== 'DELIVERED')
-          throw new ConflictException('Đơn đã được xử lý');
         await tx.shopOrder.update({
           where: { id },
           data: { status: 'RETURNED' },
         });
         await restoreStock(tx, id);
-        await requestRefund(tx, id, 'Đã nhận hàng trả lại');
         await tx.orderStatusHistory.create({
           data: {
             shopOrderId: id,
             status: 'RETURNED',
             actorId: user.id,
-            note: dto.resolution,
+            note: resolution,
           },
         });
+        await syncPayment(tx, so.orderId);
       }
+
       return tx.returnRequest.update({
         where: { shopOrderId: id },
-        data: { status: dto.status, resolution: dto.resolution.trim() },
+        data: {
+          status: dto.status === 'APPROVED' ? 'REFUNDED' : 'REJECTED',
+          adminResolution: resolution,
+          adminReviewedAt: new Date(),
+        },
       });
     });
+
+    if (user.role === Role.SELLER) {
+      const admins = await this.prisma.user.findMany({
+        where: { role: Role.ADMIN, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      await Promise.all(
+        admins.map((admin) =>
+          this.notify(
+            admin.id,
+            'Shop đã phản hồi yêu cầu trả hàng',
+            dto.resolution,
+            '/admin/orders',
+          ),
+        ),
+      );
+    }
+    if (user.role === Role.ADMIN)
+      await this.notifyParty(
+        id,
+        'seller',
+        'Admin đã xử lý yêu cầu trả hàng',
+        dto.resolution,
+      );
     await this.notifyParty(
       id,
       'customer',

@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   Controller,
   Get,
@@ -20,10 +20,11 @@ import type { AuthUser } from '../auth/types/auth-user.type';
 @Controller('media')
 class MediaController {
   constructor(private readonly prisma: PrismaService) {}
+
   @Post()
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+      limits: { fileSize: 20 * 1024 * 1024, files: 1 },
     }),
   )
   async upload(
@@ -32,7 +33,7 @@ class MediaController {
     @Req() req: Request,
   ) {
     if (!file)
-      throw new BadRequestException('Chọn ảnh JPEG, PNG hoặc WebP tối đa 2MB');
+      throw new BadRequestException('Chọn ảnh hoặc video MP4/WebM tối đa 20MB');
     const b = file.buffer;
     const mime = b
       .subarray(0, 8)
@@ -43,23 +44,32 @@ class MediaController {
         : b.toString('ascii', 0, 4) === 'RIFF' &&
             b.toString('ascii', 8, 12) === 'WEBP'
           ? 'image/webp'
-          : null;
+          : b.length >= 12 && b.toString('ascii', 4, 8) === 'ftyp'
+            ? 'video/mp4'
+            : b.length >= 4 &&
+                b.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))
+              ? 'video/webm'
+              : null;
     if (!mime || mime !== file.mimetype)
-      throw new BadRequestException('Nội dung file không phải ảnh được hỗ trợ');
+      throw new BadRequestException(
+        'Nội dung file không phải ảnh hoặc video được hỗ trợ',
+      );
     if (
       (await this.prisma.mediaAsset.count({ where: { ownerId: user.id } })) >=
       200
     )
-      throw new BadRequestException('Tài khoản đã đạt giới hạn 200 ảnh');
+      throw new BadRequestException('Tài khoản đã đạt giới hạn 200 tệp');
     const asset = await this.prisma.mediaAsset.create({
       data: { ownerId: user.id, mimeType: mime, data: new Uint8Array(b) },
       select: { id: true },
     });
     return {
       id: asset.id,
+      mimeType: mime,
       url: `${process.env.PUBLIC_API_URL ?? `${req.protocol}://${req.get('host')}/api`}/media/${asset.id}`,
     };
   }
+
   @Public()
   @Get(':id')
   async image(@Param('id') id: string, @Res() res: Response) {
@@ -67,11 +77,13 @@ class MediaController {
     if (!asset) return res.sendStatus(404);
     res.set({
       'Content-Type': asset.mimeType,
+      'Content-Disposition': 'inline',
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'public, max-age=31536000, immutable',
     });
     return res.send(Buffer.from(asset.data));
   }
 }
+
 @Module({ controllers: [MediaController] })
 export class MediaModule {}
