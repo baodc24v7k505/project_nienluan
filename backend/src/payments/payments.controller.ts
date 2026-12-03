@@ -20,6 +20,7 @@ import {
   ZaloPayCallbackDto,
   ZaloPayReturnDto,
 } from './dto/zalopay-callback.dto';
+import { CreateWalletTopUpDto } from './dto/create-wallet-topup.dto';
 
 @Controller('payments')
 export class PaymentsController {
@@ -56,6 +57,16 @@ export class PaymentsController {
     @Body() dto: CreateMomoPaymentDto,
   ) {
     return this.paymentsService.createZaloPayPayment(user.id, dto.orderId);
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @Post('zalopay/wallet-topup')
+  createWalletTopUp(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateWalletTopUpDto,
+  ) {
+    return this.paymentsService.createWalletTopUp(user.id, dto.amount);
   }
 
   @Public()

@@ -74,4 +74,27 @@ export class WalletService {
     });
     return transaction;
   }
+
+  async creditTopUpIn(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    amount: Prisma.Decimal,
+    topUpId: string,
+  ) {
+    const wallet = await tx.wallet.upsert({
+      where: { userId },
+      create: { userId, balance: amount },
+      update: { balance: { increment: amount } },
+    });
+    return tx.walletTransaction.create({
+      data: {
+        walletId: wallet.id,
+        type: WalletTransactionType.TOP_UP,
+        amount,
+        balanceAfter: wallet.balance,
+        topUpId,
+        description: 'Nạp ví sàn qua ZaloPay Sandbox',
+      },
+    });
+  }
 }

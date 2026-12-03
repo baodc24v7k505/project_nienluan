@@ -4,9 +4,10 @@ import { PaymentsService } from './payments.service';
 import { MomoService } from './momo.service';
 import { ZaloPayService } from './zalopay.service';
 import { OrdersModule } from '../orders/orders.module';
+import { WalletModule } from '../wallet/wallet.module';
 
 @Module({
-  imports: [OrdersModule],
+  imports: [OrdersModule, WalletModule],
   controllers: [PaymentsController],
   providers: [PaymentsService, MomoService, ZaloPayService],
 })

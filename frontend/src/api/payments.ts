@@ -25,6 +25,8 @@ export async function confirmZaloPayReturn(params: Record<string, string>) {
   const res = await apiClient.post<{
     success: boolean;
     orderId: string;
+    walletTopUp?: boolean;
+    topUpId?: string;
     pending?: boolean;
     message?: string;
   }>("/payments/zalopay/return", params);

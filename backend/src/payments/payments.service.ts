@@ -16,6 +16,7 @@ import {
 } from './dto/zalopay-callback.dto';
 import { requestRefund, syncPayment, transact } from '../common/commerce';
 import { OrdersService } from '../orders/orders.service';
+import { WalletService } from '../wallet/wallet.service';
 
 @Injectable()
 export class PaymentsService {
@@ -24,7 +25,48 @@ export class PaymentsService {
     private readonly momoService: MomoService,
     private readonly zaloPayService: ZaloPayService,
     private readonly orders: OrdersService,
+    private readonly wallet: WalletService,
   ) {}
+
+  async createWalletTopUp(customerId: string, amount: number) {
+    const topUp = await transact(this.prisma, async (tx) => {
+      await tx.wallet.upsert({
+        where: { userId: customerId },
+        create: { userId: customerId },
+        update: {},
+      });
+      const date = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: '2-digit',
+        month: '2-digit',
+        day: '2-digit',
+      })
+        .format(new Date())
+        .split('/')
+        .reverse()
+        .join('');
+      return tx.walletTopUp.create({
+        data: {
+          userId: customerId,
+          providerOrderId: `${date}_${randomUUID().replaceAll('-', '')}`,
+          amount,
+        },
+      });
+    });
+    const { payUrl } = await this.zaloPayService.createPayment({
+      orderId: `WALLET-${topUp.id.slice(0, 8)}`,
+      customerId,
+      providerOrderId: topUp.providerOrderId,
+      amount,
+      createdAt: topUp.createdAt,
+      description: `Nap vi san ${topUp.id.slice(0, 8)}`,
+    });
+    await this.prisma.walletTopUp.update({
+      where: { id: topUp.id },
+      data: { payUrl },
+    });
+    return { payUrl };
+  }
 
   async createZaloPayPayment(customerId: string, orderId: string) {
     await this.orders.expireUnpaid();
@@ -102,12 +144,48 @@ export class PaymentsService {
         : '';
     if (!appTransId || !Number.isSafeInteger(amount) || !transactionId)
       throw new BadRequestException('Dữ liệu callback ZaloPay không đầy đủ');
+    const topUp = await this.prisma.walletTopUp.findUnique({
+      where: { providerOrderId: appTransId },
+    });
+    if (topUp)
+      return this.recordZaloPayTopUpSuccess(
+        appTransId,
+        amount,
+        transactionId,
+        appId,
+      );
     return this.recordZaloPaySuccess(appTransId, amount, transactionId, appId);
   }
 
   async confirmZaloPayReturn(dto: ZaloPayReturnDto) {
     if (!this.zaloPayService.verifyRedirect(dto))
       throw new ForbiddenException('Chữ ký chuyển hướng ZaloPay không hợp lệ');
+    const topUp = await this.prisma.walletTopUp.findUnique({
+      where: { providerOrderId: dto.apptransid },
+    });
+    if (topUp) {
+      const query = await this.zaloPayService.queryOrder(dto.apptransid);
+      if (query.return_code !== 1)
+        return {
+          success: false,
+          walletTopUp: true,
+          topUpId: topUp.id,
+          pending: query.return_code === 3,
+        };
+      if (
+        query.amount !== Number(topUp.amount) ||
+        !query.zp_trans_id ||
+        query.zp_trans_id <= 0
+      )
+        throw new BadRequestException('Kết quả nạp ví ZaloPay không khớp');
+      const result = await this.recordZaloPayTopUpSuccess(
+        dto.apptransid,
+        query.amount,
+        String(query.zp_trans_id),
+        Number(dto.appid),
+      );
+      return { ...result, walletTopUp: true, topUpId: topUp.id, pending: false };
+    }
     const attempt = await this.prisma.paymentAttempt.findUnique({
       where: { providerOrderId: dto.apptransid },
     });
@@ -129,6 +207,49 @@ export class PaymentsService {
       Number(dto.appid),
     );
     return { ...result, pending: false };
+  }
+
+  private async recordZaloPayTopUpSuccess(
+    providerOrderId: string,
+    amount: number,
+    transactionId: string,
+    appId: number,
+  ) {
+    return transact(this.prisma, async (tx) => {
+      const topUp = await tx.walletTopUp.findUnique({
+        where: { providerOrderId },
+      });
+      if (!topUp)
+        throw new NotFoundException('Không tìm thấy giao dịch nạp ví');
+      if (
+        !this.zaloPayService.isExpectedAppId(appId) ||
+        amount !== Number(topUp.amount)
+      )
+        throw new BadRequestException('App ID hoặc số tiền nạp ví không khớp');
+      if (topUp.status === 'PAID')
+        return {
+          success: true,
+          orderId: topUp.id,
+          message: 'Nạp ví đã được ghi nhận',
+        };
+      if (topUp.status !== 'PENDING')
+        throw new ConflictException('Giao dịch nạp ví không còn hiệu lực');
+      await tx.walletTopUp.update({
+        where: { id: topUp.id },
+        data: { status: 'PAID', transactionId, paidAt: new Date() },
+      });
+      await this.wallet.creditTopUpIn(
+        tx,
+        topUp.userId,
+        topUp.amount,
+        topUp.id,
+      );
+      return {
+        success: true,
+        orderId: topUp.id,
+        message: 'Nạp ví đã được ghi nhận',
+      };
+    });
   }
 
   private async recordZaloPaySuccess(

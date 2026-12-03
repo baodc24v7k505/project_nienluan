@@ -8,6 +8,8 @@ import { FloatingChatButton } from "../components/FloatingChatButton";
 import { NotificationBell } from "../components/NotificationBell";
 import { HeaderSearch } from "../components/HeaderSearch";
 import { useRealtimeConnection } from "../realtime/useRealtimeConnection";
+import { getMyWallet } from "../api/wallet";
+import { formatVnd } from "../lib/format";
 export function RootLayout() {
   const user = useAuthStore((s) => s.user),
     clearAuth = useAuthStore((s) => s.clearAuth),
@@ -16,6 +18,11 @@ export function RootLayout() {
   const { data: cart } = useQuery({
     queryKey: ["cart"],
     queryFn: getCart,
+    enabled: user?.role === "CUSTOMER",
+  });
+  const { data: wallet } = useQuery({
+    queryKey: ["wallet"],
+    queryFn: getMyWallet,
     enabled: user?.role === "CUSTOMER",
   });
   const cartCount = cart?.items.length ?? 0;
@@ -50,6 +57,11 @@ export function RootLayout() {
               {user?.role === "CUSTOMER" && (
                 <Link to="/orders" className="hover:text-brand">
                   Đơn hàng của tôi
+                </Link>
+              )}
+              {user?.role === "CUSTOMER" && (
+                <Link to="/account#wallet" className="font-semibold text-brand hover:underline">
+                  Ví sàn · {formatVnd(Number(wallet?.balance ?? 0))}
                 </Link>
               )}
               {user ? (

@@ -70,6 +70,7 @@ export class ZaloPayService {
     providerOrderId: string;
     amount: number;
     createdAt: Date;
+    description?: string;
   }) {
     const cfg = this.config;
     if (
@@ -102,7 +103,7 @@ export class ZaloPayService {
       app_time: appTime,
       expire_duration_seconds: 1800,
       amount,
-      description: `Thanh toan don ${input.orderId}`.slice(0, 256),
+      description: (input.description ?? `Thanh toan don ${input.orderId}`).slice(0, 256),
       item,
       embed_data: embedData,
       bank_code: '',
@@ -254,7 +255,9 @@ export class ZaloPayService {
         amount: Number.isSafeInteger(Number(obj.amount))
           ? Number(obj.amount)
           : undefined,
-        zp_trans_id: Number.isSafeInteger(Number(obj.zp_trans_id))
+      zp_trans_id:
+        Number.isSafeInteger(Number(obj.zp_trans_id)) &&
+        Number(obj.zp_trans_id) > 0
           ? Number(obj.zp_trans_id)
           : undefined,
       };

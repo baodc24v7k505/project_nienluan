@@ -6,7 +6,7 @@ import { createAddress, listAddresses } from "../../api/addresses";
 import { useAuthStore } from "../../store/auth.store";
 import type { User } from "../../types/auth";
 import type { Address } from "../../types/order";
-import { getMyWallet } from "../../api/wallet";
+import { createWalletTopUp, getMyWallet } from "../../api/wallet";
 import { formatVnd } from "../../lib/format";
 
 export function AccountPage() {
@@ -24,6 +24,10 @@ export function AccountPage() {
     queryKey: ["wallet"],
     queryFn: getMyWallet,
     enabled: user.role === "CUSTOMER",
+  });
+  const topUpMutation = useMutation({
+    mutationFn: createWalletTopUp,
+    onSuccess: ({ payUrl }) => window.location.assign(payUrl),
   });
   const mutation = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
@@ -76,7 +80,7 @@ export function AccountPage() {
         </button>
       </form>
       {user.role === "CUSTOMER" && (
-        <section className="space-y-3 surface p-5">
+        <section id="wallet" className="scroll-mt-28 space-y-4 surface p-5">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-semibold">Ví sàn</h2>
@@ -88,9 +92,50 @@ export function AccountPage() {
               {formatVnd(Number(wallet?.balance ?? 0))}
             </strong>
           </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <form
+              className="space-y-2 rounded-xl bg-slate-50 p-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = new FormData(e.currentTarget);
+                topUpMutation.mutate(Number(form.get("amount")));
+              }}
+            >
+              <h3 className="font-medium">Nạp qua ZaloPay Sandbox</h3>
+              <label className="block text-xs text-slate-500">
+                Số tiền (10.000đ – 50.000.000đ)
+                <input
+                  required
+                  type="number"
+                  name="amount"
+                  min={10000}
+                  max={50000000}
+                  step={1000}
+                  defaultValue={50000}
+                  className={`${input} mt-1 bg-white`}
+                />
+              </label>
+              <button className={button} disabled={topUpMutation.isPending}>
+                {topUpMutation.isPending ? "Đang tạo giao dịch..." : "Nạp ví bằng ZaloPay"}
+              </button>
+              {topUpMutation.error && (
+                <p className="text-xs text-red-600">
+                  {(topUpMutation.error as any).response?.data?.message ?? "Không tạo được giao dịch nạp ví"}
+                </p>
+              )}
+            </form>
+            <div className="space-y-2 rounded-xl bg-amber-50 p-4">
+              <h3 className="font-medium">Rút qua ZaloPay Sandbox</h3>
+              <p className="text-xs text-slate-600">
+                Chưa bật vì tài khoản hiện chưa có cấu hình ZaloPay Chi hộ. Chức năng này cần bộ payment ID, khóa ký và khóa RSA riêng; App ID/Key thanh toán không đủ.
+              </p>
+              <button disabled className="rounded bg-slate-300 px-4 py-2 text-sm text-slate-600">
+                Rút tiền chưa khả dụng
+              </button>
+            </div>
+          </div>
           <p className="text-xs text-slate-500">
-            Ví hiện chỉ nhận tiền hoàn đơn đã được quản trị viên duyệt; chưa hỗ
-            trợ nạp hoặc rút tiền.
+            Tiền hoàn đơn đã được admin duyệt và tiền nạp sandbox đều có thể dùng thanh toán đơn. Giao dịch ZaloPay chỉ cộng ví sau khi callback hoặc truy vấn xác nhận thành công.
           </p>
           <div className="divide-y divide-slate-100">
             {wallet?.transactions.map((entry) => (
